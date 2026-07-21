@@ -16,6 +16,8 @@ export const OWNER_API_KEY_SCOPES: ApiKeyScope[] = [
 	'securityAudit:generate',
 	'securitySettings:manage',
 	'saml:manage',
+	'ldap:manage',
+	'ldap:sync',
 	'eventBusDestination:list',
 	'eventBusDestination:read',
 	'eventBusDestination:create',

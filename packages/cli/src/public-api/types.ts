@@ -10,6 +10,8 @@ import type {
 	UpdateSecurityPolicyDto,
 	PublicCreateDestination,
 	UpdateSamlConfigurationDto,
+	UpdateLdapConfigurationDto,
+	LdapSyncDto,
 } from '@n8n/api-types';
 import type { AuthenticatedRequest, TagEntity, WorkflowEntity } from '@n8n/db';
 import type { ExecutionStatus, ICredentialDataDecryptedObject } from 'n8n-workflow';
@@ -420,4 +422,15 @@ export declare namespace LogStreamingRequest {
 export declare namespace SsoSamlRequest {
 	type Get = AuthenticatedRequest;
 	type Update = AuthenticatedRequest<{}, {}, UpdateSamlConfigurationDto>;
+}
+
+// ----------------------------------
+//        /settings/ldap
+// ----------------------------------
+
+export declare namespace LdapRequest {
+	type GetConfig = AuthenticatedRequest;
+	type UpdateConfig = AuthenticatedRequest<{}, {}, UpdateLdapConfigurationDto>;
+	type GetSync = AuthenticatedRequest<{}, {}, {}, { page?: string; perPage?: string }>;
+	type RunSync = AuthenticatedRequest<{}, {}, LdapSyncDto>;
 }
