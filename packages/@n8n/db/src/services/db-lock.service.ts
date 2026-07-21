@@ -16,7 +16,8 @@ export const enum DbLock {
 	AUTH_ROLES_SYNC = 1001,
 	TRUSTED_KEY_REFRESH = 1002,
 	WORKFLOW_STATISTICS_ROLLUP = 1003,
-	INSTANCE_AI_SETTINGS = 1004,
+	WORKFLOW_REVIEW_REQUEST_CREATE = 1004,
+	INSTANCE_AI_SETTINGS = 1005,
 	/** Reserved for integration tests — never use in production code */
 	TEST = 9999,
 }
