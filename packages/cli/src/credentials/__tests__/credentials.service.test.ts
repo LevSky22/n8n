@@ -2,7 +2,6 @@ import type { Logger } from '@n8n/backend-common';
 import type {
 	CredentialsEntity,
 	CredentialsRepository,
-	InstanceCredentialAssignment,
 	InstanceCredentialAssignmentRepository,
 	SharedCredentialsRepository,
 	ProjectRepository,
@@ -118,7 +117,7 @@ describe('CredentialsService', () => {
 		credentialDependencyService.upsertExternalSecretProviderDependenciesForCredential.mockResolvedValue(
 			undefined,
 		);
-		instanceCredentialAssignmentRepository.findOne.mockResolvedValue(null);
+		instanceCredentialAssignmentRepository.findCredentialUseId.mockResolvedValue(null);
 		ownershipService.addOwnedByAndSharedWith.mockImplementation((credential: any) => credential);
 		// Mock the subquery method used by member users and admin users with onlySharedWithMe
 		credentialsRepository.getManyAndCountWithSharingSubquery.mockResolvedValue({
@@ -971,11 +970,8 @@ describe('CredentialsService', () => {
 				isResolvable: false,
 			});
 			credentialsFinderService.findCredentialForUser.mockResolvedValue(credential);
-			instanceCredentialAssignmentRepository.findOne.mockResolvedValue(
-				mock<InstanceCredentialAssignment>({
-					credentialUseId: 'instance-ai:model',
-					credentialId: credential.id,
-				}),
+			instanceCredentialAssignmentRepository.findCredentialUseId.mockResolvedValue(
+				'instance-ai:model',
 			);
 
 			await expect(
@@ -991,14 +987,9 @@ describe('CredentialsService', () => {
 				isResolvable: false,
 			});
 			credentialsFinderService.findCredentialForUser.mockResolvedValue(credential);
-			instanceCredentialAssignmentRepository.findOne
+			instanceCredentialAssignmentRepository.findCredentialUseId
 				.mockResolvedValueOnce(null)
-				.mockResolvedValueOnce(
-					mock<InstanceCredentialAssignment>({
-						credentialUseId: 'instance-ai:model',
-						credentialId: credential.id,
-					}),
-				);
+				.mockResolvedValueOnce('instance-ai:model');
 			credentialsRepository.remove.mockRejectedValue(
 				new QueryFailedError('DELETE', [], new Error('foreign key constraint')),
 			);
@@ -1006,6 +997,40 @@ describe('CredentialsService', () => {
 			await expect(
 				service.delete(ownerUser, credential.id, { includeInstanceCredentials: true }),
 			).rejects.toThrow('instance-ai:model');
+		});
+
+		it('deletes an unassigned replacement through the operation context', async () => {
+			const credential = mock<CredentialsEntity>({
+				id: 'instance-credential',
+				availability: 'instance',
+			});
+			const ctx = {};
+			credentialsRepository.findInstanceCredentialById.mockResolvedValue(credential);
+
+			await expect(
+				service.deleteInstanceCredentialIfUnassigned(ownerUser, credential.id, ctx),
+			).resolves.toBe(true);
+			expect(credentialsRepository.deleteInstanceCredential).toHaveBeenCalledWith(
+				credential.id,
+				ctx,
+			);
+		});
+
+		it('keeps a replacement that is still assigned elsewhere', async () => {
+			const credential = mock<CredentialsEntity>({
+				id: 'instance-credential',
+				availability: 'instance',
+			});
+			const ctx = {};
+			credentialsRepository.findInstanceCredentialById.mockResolvedValue(credential);
+			instanceCredentialAssignmentRepository.findCredentialUseId.mockResolvedValue(
+				'other-feature:use',
+			);
+
+			await expect(
+				service.deleteInstanceCredentialIfUnassigned(ownerUser, credential.id, ctx),
+			).resolves.toBe(false);
+			expect(credentialsRepository.deleteInstanceCredential).not.toHaveBeenCalled();
 		});
 	});
 

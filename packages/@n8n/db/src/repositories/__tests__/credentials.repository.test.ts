@@ -1,9 +1,10 @@
 import { Container } from '@n8n/di';
-import type { SelectQueryBuilder } from '@n8n/typeorm';
+import type { EntityManager, SelectQueryBuilder } from '@n8n/typeorm';
 import { In, Not } from '@n8n/typeorm';
 import { mock } from 'vitest-mock-extended';
 
 import { CredentialsEntity } from '../../entities';
+import { TypeOrmTransaction } from '../../services/typeorm-transaction';
 import { mockEntityManager } from '../../utils/test-utils/mock-entity-manager';
 import { CredentialsRepository } from '../credentials.repository';
 
@@ -24,6 +25,37 @@ describe('CredentialsRepository', () => {
 			where: { id: In(['credential-id']), availability: Not('workflow') },
 			select: ['id'],
 		});
+	});
+
+	it('uses the operation transaction for instance credential writes', async () => {
+		const transactionManager = mock<EntityManager>();
+		const ctx = { trx: new TypeOrmTransaction(transactionManager) };
+		const credential = mock<CredentialsEntity>({
+			id: 'credential-id',
+			availability: 'instance',
+		});
+		transactionManager.save.mockResolvedValue(credential);
+		transactionManager.findOneBy.mockResolvedValue(credential);
+
+		await credentialsRepository.saveInstanceCredential(credential, ctx);
+		await credentialsRepository.updateInstanceCredential(
+			credential.id,
+			{ id: credential.id, name: 'Updated', type: 'openAiApi', data: 'encrypted' },
+			ctx,
+		);
+		await credentialsRepository.deleteInstanceCredential(credential.id, ctx);
+
+		expect(transactionManager.save).toHaveBeenCalledWith(CredentialsEntity, credential);
+		expect(transactionManager.update).toHaveBeenCalledWith(
+			CredentialsEntity,
+			credential.id,
+			expect.objectContaining({ name: 'Updated' }),
+		);
+		expect(transactionManager.delete).toHaveBeenCalledWith(CredentialsEntity, {
+			id: credential.id,
+			availability: 'instance',
+		});
+		expect(entityManager.save).not.toHaveBeenCalled();
 	});
 
 	describe('findManyAndCount', () => {

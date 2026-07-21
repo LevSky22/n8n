@@ -82,4 +82,20 @@ describe('InstanceCredentialAssignmentRepository', () => {
 			repository.findAssignedCredential('example:primary', ['openAiApi']),
 		).resolves.toEqual({ credentialId: credential.id, credential });
 	});
+
+	it('finds a credential use through the operation transaction', async () => {
+		const transactionManager = mock<EntityManager>();
+		const ctx = { trx: new TypeOrmTransaction(transactionManager) };
+		transactionManager.findOne.mockResolvedValue(
+			mock<InstanceCredentialAssignment>({ credentialUseId: 'example:primary' }),
+		);
+
+		await expect(repository.findCredentialUseId(credential.id, ctx)).resolves.toBe(
+			'example:primary',
+		);
+		expect(transactionManager.findOne).toHaveBeenCalledWith(InstanceCredentialAssignment, {
+			select: ['credentialUseId'],
+			where: { credentialId: credential.id },
+		});
+	});
 });

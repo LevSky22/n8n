@@ -1,18 +1,20 @@
 import { Container, Service } from '@n8n/di';
 import type { Scope } from '@n8n/permissions';
 import type { FindManyOptions, SelectQueryBuilder } from '@n8n/typeorm';
-import { DataSource, In, Like, Not, Repository } from '@n8n/typeorm';
+import { DataSource, In, Like, Not } from '@n8n/typeorm';
 
 import { CredentialsEntity, type User } from '../entities';
+import { BaseRepository } from './base-repository';
 import {
 	addCredentialDependencyExistsFilter,
 	type CredentialDependencyFilter,
 } from './credential-dependency.repository';
 import { SharedCredentialsRepository } from './shared-credentials.repository';
-import type { ListQuery } from '../entities/types-db';
+import type { ICredentialsDb, ListQuery } from '../entities/types-db';
+import type { OperationContext } from '../services/transaction';
 
 @Service()
-export class CredentialsRepository extends Repository<CredentialsEntity> {
+export class CredentialsRepository extends BaseRepository<CredentialsEntity> {
 	constructor(dataSource: DataSource) {
 		super(CredentialsEntity, dataSource.manager);
 	}
@@ -28,6 +30,43 @@ export class CredentialsRepository extends Repository<CredentialsEntity> {
 		return await this.find({
 			where: { id: In(ids), availability: Not('workflow') },
 			select: ['id'],
+		});
+	}
+
+	async findInstanceCredentialById(
+		credentialId: string,
+		ctx: OperationContext,
+	): Promise<CredentialsEntity | null> {
+		return await this.managerFor(ctx).findOneBy(CredentialsEntity, {
+			id: credentialId,
+			availability: 'instance',
+		});
+	}
+
+	async saveInstanceCredential(
+		credential: CredentialsEntity,
+		ctx: OperationContext,
+	): Promise<CredentialsEntity> {
+		return await this.managerFor(ctx).save(CredentialsEntity, credential);
+	}
+
+	async updateInstanceCredential(
+		credentialId: string,
+		data: ICredentialsDb,
+		ctx: OperationContext,
+	): Promise<CredentialsEntity | null> {
+		const manager = this.managerFor(ctx);
+		await manager.update(CredentialsEntity, credentialId, data);
+		return await manager.findOneBy(CredentialsEntity, {
+			id: credentialId,
+			availability: 'instance',
+		});
+	}
+
+	async deleteInstanceCredential(credentialId: string, ctx: OperationContext): Promise<void> {
+		await this.managerFor(ctx).delete(CredentialsEntity, {
+			id: credentialId,
+			availability: 'instance',
 		});
 	}
 

@@ -67,6 +67,17 @@ export class InstanceCredentialAssignmentRepository extends BaseRepository<Insta
 		return assignment?.credentialId ?? null;
 	}
 
+	async findCredentialUseId(
+		credentialId: string,
+		ctx: OperationContext = {},
+	): Promise<string | null> {
+		const assignment = await this.managerFor(ctx).findOne(InstanceCredentialAssignment, {
+			select: ['credentialUseId'],
+			where: { credentialId },
+		});
+		return assignment?.credentialUseId ?? null;
+	}
+
 	async findAssignedCredential(
 		credentialUseId: string,
 		credentialTypes: readonly string[],

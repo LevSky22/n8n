@@ -10,7 +10,14 @@ import {
 	SharedCredentialsRepository,
 	UserRepository,
 } from '@n8n/db';
-import type { ListQueryDb, SlimProject, User, ICredentialsDb, ScopesField } from '@n8n/db';
+import type {
+	ListQueryDb,
+	SlimProject,
+	User,
+	ICredentialsDb,
+	ScopesField,
+	OperationContext,
+} from '@n8n/db';
 import { Service } from '@n8n/di';
 import { hasGlobalScope, PROJECT_OWNER_ROLE_SLUG, type Scope } from '@n8n/permissions';
 import {
@@ -846,6 +853,45 @@ export class CredentialsService {
 		});
 	}
 
+	async updateInstanceCredential(
+		user: User,
+		credentialId: string,
+		data: CredentialRequest.CredentialProperties,
+		ctx: OperationContext,
+	): Promise<CredentialsEntity> {
+		if (!hasGlobalScope(user, 'credential:manageInstance')) {
+			throw new ForbiddenError('You do not have permission to update provider connections');
+		}
+
+		const credential = await this.credentialsRepository.findInstanceCredentialById(
+			credentialId,
+			ctx,
+		);
+		if (!credential) {
+			throw new NotFoundError(`Credential with ID "${credentialId}" could not be found.`);
+		}
+
+		const prepared = await this.prepareUpdateData(user, data, credential);
+		const decryptedData = prepared.data as unknown as ICredentialDataDecryptedObject;
+		const encrypted = await this.createEncryptedData({
+			id: credential.id,
+			name: prepared.name,
+			type: prepared.type,
+			data: decryptedData,
+		});
+
+		await this.externalHooks.run('credentials.update', [encrypted]);
+		const updated = await this.credentialsRepository.updateInstanceCredential(
+			credential.id,
+			encrypted,
+			ctx,
+		);
+		if (!updated) {
+			throw new NotFoundError(`Credential with ID "${credentialId}" could not be found.`);
+		}
+		return updated;
+	}
+
 	private async resolveOwningProjectIdForNewCredential(
 		user: User,
 		projectId: string | undefined,
@@ -971,14 +1017,51 @@ export class CredentialsService {
 		await this.credentialsRepository.remove(credential);
 	}
 
-	private async ensureInstanceCredentialIsNotInUse(credentialId: string): Promise<void> {
-		const assignment = await this.instanceCredentialAssignmentRepository.findOne({
-			select: ['credentialUseId'],
-			where: { credentialId },
-		});
-		if (assignment) {
+	async deleteInstanceCredentialIfUnassigned(
+		user: User,
+		credentialId: string,
+		ctx: OperationContext,
+	): Promise<boolean> {
+		if (!hasGlobalScope(user, 'credential:manageInstance')) {
+			throw new ForbiddenError('You do not have permission to delete provider connections');
+		}
+
+		const credential = await this.credentialsRepository.findInstanceCredentialById(
+			credentialId,
+			ctx,
+		);
+		if (!credential) return false;
+
+		if (await this.instanceCredentialAssignmentRepository.findCredentialUseId(credentialId, ctx)) {
+			return false;
+		}
+		await this.externalHooks.run('credentials.delete', [credentialId]);
+		try {
+			await this.credentialsRepository.deleteInstanceCredential(credentialId, ctx);
+		} catch (error) {
+			if (error instanceof QueryFailedError) {
+				if (
+					await this.instanceCredentialAssignmentRepository.findCredentialUseId(credentialId, ctx)
+				) {
+					return false;
+				}
+			}
+			throw error;
+		}
+		return true;
+	}
+
+	private async ensureInstanceCredentialIsNotInUse(
+		credentialId: string,
+		ctx: OperationContext = {},
+	): Promise<void> {
+		const credentialUseId = await this.instanceCredentialAssignmentRepository.findCredentialUseId(
+			credentialId,
+			ctx,
+		);
+		if (credentialUseId) {
 			throw new BadRequestError(
-				`This credential is assigned to credential use "${assignment.credentialUseId}" and cannot be deleted`,
+				`This credential is assigned to credential use "${credentialUseId}" and cannot be deleted`,
 			);
 		}
 	}
@@ -1418,6 +1501,17 @@ export class CredentialsService {
 		return await this.createCredential({ ...dto, isManaged: false }, user);
 	}
 
+	async createInstanceCredential(
+		dto: CreateCredentialDto,
+		user: User,
+		ctx: OperationContext,
+	): Promise<CredentialsEntity> {
+		if (dto.availability !== 'instance') {
+			throw new BadRequestError('Provider connections must use instance availability');
+		}
+		return await this.persistInstanceCredential({ ...dto, isManaged: false }, user, ctx);
+	}
+
 	/**
 	 * Creates an empty credential placeholder for package import. Skips field
 	 * validation so every known type can be stubbed; {@link save} still enforces
@@ -1543,7 +1637,10 @@ export class CredentialsService {
 
 	private async createCredential(opts: CreateCredentialOptions, user: User) {
 		if (opts.availability === 'instance') {
-			return await this.createInstanceCredential(opts, user);
+			const savedCredential = await this.persistInstanceCredential(opts, user, {});
+			const scopes = await this.getCredentialScopes(user, savedCredential.id);
+			const { shared, ...credential } = savedCredential;
+			return { ...credential, scopes };
 		}
 
 		const targetProjectId = await this.resolveOwningProjectIdForNewCredential(user, opts.projectId);
@@ -1604,7 +1701,11 @@ export class CredentialsService {
 		return { ...credential, scopes };
 	}
 
-	private async createInstanceCredential(opts: CreateCredentialOptions, user: User) {
+	private async persistInstanceCredential(
+		opts: CreateCredentialOptions,
+		user: User,
+		ctx: OperationContext,
+	): Promise<CredentialsEntity> {
 		if (!hasGlobalScope(user, 'credential:manageInstance')) {
 			throw new ForbiddenError('You do not have permission to create provider connections');
 		}
@@ -1635,17 +1736,17 @@ export class CredentialsService {
 
 		await this.externalHooks.run('credentials.create', [encryptedCredential]);
 
-		const savedCredential = await this.credentialsRepository.save(credentialEntity);
+		const savedCredential = await this.credentialsRepository.saveInstanceCredential(
+			credentialEntity,
+			ctx,
+		);
 
 		this.logger.debug('New instance credential created', {
 			credentialId: savedCredential.id,
 			ownerId: user.id,
 		});
 
-		const { shared, ...credential } = savedCredential;
-		const scopes = await this.getCredentialScopes(user, credential.id);
-
-		return { ...credential, scopes };
+		return savedCredential;
 	}
 
 	validateInstanceCredentialData(data: ICredentialDataDecryptedObject): void {
