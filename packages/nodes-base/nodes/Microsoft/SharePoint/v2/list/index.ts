@@ -18,6 +18,10 @@ export const listRLC: INodeProperties = {
 	required: true,
 	default: { mode: 'list', value: '' },
 	description: 'The list to operate on. You can use the list title in place of the ID.',
+	typeOptions: {
+		// So the editor resets the chosen list whenever the site changes
+		loadOptionsDependsOn: ['site.value'],
+	},
 	modes: [
 		{
 			displayName: 'From List',
