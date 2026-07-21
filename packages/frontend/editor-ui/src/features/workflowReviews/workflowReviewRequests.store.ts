@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia';
 import type {
-	ListWorkflowReviewRequestResponse,
+	ListWorkflowReviewInboxResponse,
 	WorkflowReviewRequestState,
-	WorkflowReviewRequestSummaryDto,
+	WorkflowReviewInboxItemDto,
 } from '@n8n/api-types';
 import { computed, ref } from 'vue';
 
@@ -24,7 +24,7 @@ export const useWorkflowReviewRequestsStore = defineStore('workflowReviewRequest
 
 	const probeSettled = ref(false);
 	const hasAnyReviews = ref(false);
-	const items = ref<WorkflowReviewRequestSummaryDto[]>([]);
+	const items = ref<WorkflowReviewInboxItemDto[]>([]);
 	const selectedId = ref<string | null>(null);
 	const activeState = ref<WorkflowReviewRequestState>('open');
 	const nextCursor = ref<string | null>(null);
@@ -43,7 +43,7 @@ export const useWorkflowReviewRequestsStore = defineStore('workflowReviewRequest
 	const isEmpty = computed(() => showSidebar.value && !loading.value && items.value.length === 0);
 
 	function applyListResponse(
-		response: ListWorkflowReviewRequestResponse,
+		response: ListWorkflowReviewInboxResponse,
 		{ append }: { append: boolean },
 	): void {
 		items.value = append ? [...items.value, ...response.data] : response.data;
@@ -51,7 +51,7 @@ export const useWorkflowReviewRequestsStore = defineStore('workflowReviewRequest
 		hasMore.value = response.hasMore;
 	}
 
-	async function requestList(cursor?: string): Promise<ListWorkflowReviewRequestResponse> {
+	async function requestList(cursor?: string): Promise<ListWorkflowReviewInboxResponse> {
 		return await fetchWorkflowReviewRequests(rootStore.restApiContext, {
 			state: activeState.value,
 			limit: DEFAULT_LIMIT,

@@ -1,8 +1,8 @@
 import {
 	CreateWorkflowReviewRequestDto,
-	type GetWorkflowReviewRequestSummaryResponse,
-	type ListWorkflowReviewRequestResponse,
-	ListWorkflowReviewRequestQueryDto,
+	type GetWorkflowReviewInboxSummaryResponse,
+	type ListWorkflowReviewInboxResponse,
+	ListWorkflowReviewInboxQueryDto,
 } from '@n8n/api-types';
 import { AuthenticatedRequest } from '@n8n/db';
 import { Body, Get, Licensed, Post, Query, RestController } from '@n8n/decorators';
@@ -26,14 +26,18 @@ export class WorkflowReviewRequestsController {
 		return request;
 	}
 
-	@Get('/')
+	/**
+	 * Cross-project inbox. Lives under `/inbox` so `GET /` stays free for the
+	 * workflow-scoped list used by review-required toggle sync (LIGO-838).
+	 */
+	@Get('/inbox')
 	@Licensed('feat:workflowReviews')
-	async list(
+	async listInbox(
 		req: AuthenticatedRequest,
 		_res: Response,
-		@Query query: ListWorkflowReviewRequestQueryDto,
-	): Promise<ListWorkflowReviewRequestResponse> {
-		return await this.workflowReviewRequestService.listForUser(req.user, query);
+		@Query query: ListWorkflowReviewInboxQueryDto,
+	): Promise<ListWorkflowReviewInboxResponse> {
+		return await this.workflowReviewRequestService.listForInbox(req.user, query);
 	}
 
 	@Get('/summary')
@@ -41,7 +45,7 @@ export class WorkflowReviewRequestsController {
 	async getSummary(
 		req: AuthenticatedRequest,
 		_res: Response,
-	): Promise<GetWorkflowReviewRequestSummaryResponse> {
-		return await this.workflowReviewRequestService.getSummaryForUser(req.user);
+	): Promise<GetWorkflowReviewInboxSummaryResponse> {
+		return await this.workflowReviewRequestService.getInboxSummaryForUser(req.user);
 	}
 }

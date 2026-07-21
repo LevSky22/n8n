@@ -1,9 +1,9 @@
 import type {
 	CreateWorkflowReviewRequestDto,
-	ListWorkflowReviewRequestQueryDto,
-	ListWorkflowReviewRequestResponse,
-	GetWorkflowReviewRequestSummaryResponse,
-	WorkflowReviewRequestSummaryDto,
+	ListWorkflowReviewInboxQueryDto,
+	ListWorkflowReviewInboxResponse,
+	GetWorkflowReviewInboxSummaryResponse,
+	WorkflowReviewInboxItemDto,
 } from '@n8n/api-types';
 import { LicenseState } from '@n8n/backend-common';
 import {
@@ -116,10 +116,10 @@ export class WorkflowReviewRequestService {
 		});
 	}
 
-	async listForUser(
+	async listForInbox(
 		user: User,
-		query: ListWorkflowReviewRequestQueryDto,
-	): Promise<ListWorkflowReviewRequestResponse> {
+		query: ListWorkflowReviewInboxQueryDto,
+	): Promise<ListWorkflowReviewInboxResponse> {
 		await this.assertFeatureAvailable();
 
 		const projectIds = await this.resolveAccessibleProjectIds(user);
@@ -140,13 +140,15 @@ export class WorkflowReviewRequestService {
 			);
 
 		return {
-			data: data.map((row) => this.toSummaryDto(row, workflowNamesByRequestId.get(row.id) ?? null)),
+			data: data.map((row) =>
+				this.toInboxItemDto(row, workflowNamesByRequestId.get(row.id) ?? null),
+			),
 			nextCursor,
 			hasMore,
 		};
 	}
 
-	async getSummaryForUser(user: User): Promise<GetWorkflowReviewRequestSummaryResponse> {
+	async getInboxSummaryForUser(user: User): Promise<GetWorkflowReviewInboxSummaryResponse> {
 		await this.assertFeatureAvailable();
 
 		const projectIds = await this.resolveAccessibleProjectIds(user);
@@ -185,10 +187,10 @@ export class WorkflowReviewRequestService {
 		return [...new Set([...adminProjectIds, ...updateProjectIds, ...publishProjectIds])];
 	}
 
-	private toSummaryDto(
+	private toInboxItemDto(
 		entity: WorkflowReviewRequest,
 		workflowName: string | null,
-	): WorkflowReviewRequestSummaryDto {
+	): WorkflowReviewInboxItemDto {
 		return {
 			id: entity.id,
 			projectId: entity.projectId,

@@ -33,8 +33,8 @@ describe('workflow-review-requests (env flag off)', () => {
 			.expect(404);
 	});
 
-	test('GET list is unreachable (404)', async () => {
-		await ownerAgent.get('/workflow-review-requests').expect(404);
+	test('GET inbox is unreachable (404)', async () => {
+		await ownerAgent.get('/workflow-review-requests/inbox').expect(404);
 	});
 
 	test('GET summary is unreachable (404)', async () => {

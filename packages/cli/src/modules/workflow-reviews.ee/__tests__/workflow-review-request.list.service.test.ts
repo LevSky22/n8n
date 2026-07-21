@@ -53,7 +53,7 @@ describe('WorkflowReviewRequestService list', () => {
 		);
 	});
 
-	describe('listForUser', () => {
+	describe('listForInbox', () => {
 		function mockAccessibleProjects(projectIds: string[] = ['proj-1']) {
 			projectService.getProjectIdsWithScope
 				.mockResolvedValueOnce(projectIds)
@@ -88,7 +88,7 @@ describe('WorkflowReviewRequestService list', () => {
 				new Map([['req-2', 'Linked workflow']]),
 			);
 
-			const result = await service.listForUser(user, { limit: 1 });
+			const result = await service.listForInbox(user, { limit: 1 });
 
 			expect(workflowReviewRequestRepository.findManyForInbox).toHaveBeenCalledWith({
 				projectIds: ['proj-1'],

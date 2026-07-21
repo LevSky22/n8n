@@ -463,12 +463,12 @@ describe('GET /workflow-review-requests/summary', () => {
 	});
 });
 
-describe('GET /workflow-review-requests', () => {
+describe('GET /workflow-review-requests/inbox', () => {
 	test('returns reviews for instance owner', async () => {
 		const { openRequest } = await seedInboxRequests();
 
 		const response = await ownerAgent
-			.get('/workflow-review-requests')
+			.get('/workflow-review-requests/inbox')
 			.query({ state: 'open', limit: 15 })
 			.expect(200);
 
@@ -486,7 +486,7 @@ describe('GET /workflow-review-requests', () => {
 	test('returns empty list for project viewer', async () => {
 		await seedInboxRequests();
 
-		const response = await viewerAgent.get('/workflow-review-requests').expect(200);
+		const response = await viewerAgent.get('/workflow-review-requests/inbox').expect(200);
 
 		expect(response.body.data.data).toEqual([]);
 		expect(response.body.data.hasMore).toBe(false);
@@ -495,7 +495,7 @@ describe('GET /workflow-review-requests', () => {
 	test('returns 403 when license is disabled', async () => {
 		testServer.license.disable('feat:workflowReviews');
 
-		await ownerAgent.get('/workflow-review-requests').expect(403);
+		await ownerAgent.get('/workflow-review-requests/inbox').expect(403);
 	});
 
 	test('returns cursor pagination metadata', async () => {
@@ -508,7 +508,7 @@ describe('GET /workflow-review-requests', () => {
 		});
 
 		const firstPage = await ownerAgent
-			.get('/workflow-review-requests')
+			.get('/workflow-review-requests/inbox')
 			.query({ state: 'open', limit: 1 })
 			.expect(200);
 
@@ -517,7 +517,7 @@ describe('GET /workflow-review-requests', () => {
 		expect(firstPage.body.data.nextCursor).toBeTruthy();
 
 		const secondPage = await ownerAgent
-			.get('/workflow-review-requests')
+			.get('/workflow-review-requests/inbox')
 			.query({
 				state: 'open',
 				limit: 1,
@@ -544,7 +544,7 @@ describe('GET /workflow-review-requests', () => {
 		});
 
 		const response = await ownerAgent
-			.get('/workflow-review-requests')
+			.get('/workflow-review-requests/inbox')
 			.query({ state: 'open', limit: 15 })
 			.expect(200);
 
@@ -568,10 +568,10 @@ describe('GET /workflow-review-requests', () => {
 			state: 'open',
 		});
 
-		const memberResponse = await memberAgent.get('/workflow-review-requests').expect(200);
+		const memberResponse = await memberAgent.get('/workflow-review-requests/inbox').expect(200);
 		expect(memberResponse.body.data.data).toEqual([]);
 
-		const ownerResponse = await ownerAgent.get('/workflow-review-requests').expect(200);
+		const ownerResponse = await ownerAgent.get('/workflow-review-requests/inbox').expect(200);
 		expect(ownerResponse.body.data.data).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({
