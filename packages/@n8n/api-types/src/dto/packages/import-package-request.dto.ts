@@ -71,6 +71,9 @@ export class ImportPackageRequestDto extends Z.class({
 		.default('id-only'),
 	credentialMissingMode: z.enum(['must-preexist', 'create-stub']).optional().default('create-stub'),
 	bindings: bindingsSchema,
+	// Intentionally required with no server-side default: callers must choose a
+	// policy explicitly. The CLI supplies its own `new-version` default; don't add
+	// `.default(...)` here or you'd silently change behaviour for every API caller.
 	workflowConflictPolicy: z.enum(['new-version', 'fail', 'skip']),
 	workflowPublishingPolicy: z
 		.enum(['preserve-published-state', 'match-source', 'publish-all', 'unpublish-all'])
